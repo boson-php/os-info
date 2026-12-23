@@ -9,11 +9,11 @@ use Boson\Component\OsInfo\FamilyInterface;
 use Boson\Component\OsInfo\OperatingSystem;
 use Boson\Component\OsInfo\Standard;
 use Boson\Component\OsInfo\StandardInterface;
-use Testo\Assert;
-use Testo\Test;
+use Boson\Contracts\OsInfo\OperatingSystemInterface;
+use PHPUnit\Framework\Attributes\Group;
 
-#[Test]
-final class OperatingSystemTest
+#[Group('boson-php/os-info')]
+final class OperatingSystemTest extends TestCase
 {
     public function testConstructorWithAllParameters(): void
     {
@@ -33,12 +33,12 @@ final class OperatingSystemTest
             standards: $standards,
         );
 
-        Assert::same($os->family, $family);
-        Assert::same($os->name, $name);
-        Assert::same($os->version, $version);
-        Assert::same($os->codename, $codename);
-        Assert::same($os->edition, $edition);
-        Assert::same($os->standards, $standards);
+        self::assertSame($family, $os->family);
+        self::assertSame($name, $os->name);
+        self::assertSame($version, $os->version);
+        self::assertSame($codename, $os->codename);
+        self::assertSame($edition, $os->edition);
+        self::assertSame($standards, $os->standards);
     }
 
     public function testConstructorWithMinimalParameters(): void
@@ -53,12 +53,12 @@ final class OperatingSystemTest
             version: $version,
         );
 
-        Assert::same($os->family, $family);
-        Assert::same($os->name, $name);
-        Assert::same($os->version, $version);
-        Assert::null($os->codename);
-        Assert::null($os->edition);
-        Assert::same($os->standards, []);
+        self::assertSame($family, $os->family);
+        self::assertSame($name, $os->name);
+        self::assertSame($version, $os->version);
+        self::assertNull($os->codename);
+        self::assertNull($os->edition);
+        self::assertSame([], $os->standards);
     }
 
     public function testConstructorWithEmptyStandards(): void
@@ -74,7 +74,7 @@ final class OperatingSystemTest
             standards: [],
         );
 
-        Assert::same($os->standards, []);
+        self::assertSame([], $os->standards);
     }
 
     public function testConstructorWithIterableStandards(): void
@@ -91,7 +91,7 @@ final class OperatingSystemTest
             standards: $standards,
         );
 
-        Assert::same($os->standards, [Standard::Posix]);
+        self::assertSame([Standard::Posix], $os->standards);
     }
 
     public function testIsSupportsWithSupportedStandard(): void
@@ -103,7 +103,7 @@ final class OperatingSystemTest
             standards: [Standard::Posix],
         );
 
-        Assert::true($os->isSupports(Standard::Posix));
+        self::assertTrue($os->isSupports(Standard::Posix));
     }
 
     public function testIsSupportsWithUnsupportedStandard(): void
@@ -115,7 +115,7 @@ final class OperatingSystemTest
             standards: [],
         );
 
-        Assert::false($os->isSupports(Standard::Posix));
+        self::assertFalse($os->isSupports(Standard::Posix));
     }
 
     public function testIsSupportsWithMultipleStandards(): void
@@ -131,8 +131,8 @@ final class OperatingSystemTest
             standards: [Standard::Posix, $customStandard],
         );
 
-        Assert::true($os->isSupports(Standard::Posix));
-        Assert::true($os->isSupports($customStandard));
+        self::assertTrue($os->isSupports(Standard::Posix));
+        self::assertTrue($os->isSupports($customStandard));
     }
 
     public function testCreateFromGlobalsReturnsSameInstanceOnSubsequentCalls(): void
@@ -140,15 +140,15 @@ final class OperatingSystemTest
         $os1 = OperatingSystem::createFromGlobals();
         $os2 = OperatingSystem::createFromGlobals();
 
-        Assert::same($os2, $os1);
+        self::assertSame($os1, $os2);
     }
 
     public function testCreateFromGlobalsReturnsValidOperatingSystem(): void
     {
         $os = OperatingSystem::createFromGlobals();
 
-        Assert::false(empty($os->name));
-        Assert::false(empty($os->version));
-        Assert::instanceOf($os->family, FamilyInterface::class);
+        self::assertNotEmpty($os->name);
+        self::assertNotEmpty($os->version);
+        self::assertInstanceOf(FamilyInterface::class, $os->family);
     }
 }

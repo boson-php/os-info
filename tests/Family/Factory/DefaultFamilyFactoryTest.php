@@ -6,16 +6,16 @@ namespace Boson\Component\OsInfo\Tests\Family\Factory;
 
 use Boson\Component\OsInfo\Family\Factory\DefaultFamilyFactory;
 use Boson\Component\OsInfo\FamilyInterface;
-use Testo\Assert;
-use Testo\Lifecycle\BeforeTest;
-use Testo\Test;
+use Boson\Component\OsInfo\Tests\TestCase;
+use PHPUnit\Framework\Attributes\Before;
+use PHPUnit\Framework\Attributes\Group;
 
-#[Test]
-final class DefaultFamilyFactoryTest
+#[Group('boson-php/os-info')]
+final class DefaultFamilyFactoryTest extends TestCase
 {
     private DefaultFamilyFactory $factory;
 
-    #[BeforeTest]
+    #[Before]
     public function setUpFactory(): void
     {
         $this->factory = new DefaultFamilyFactory();
@@ -25,14 +25,14 @@ final class DefaultFamilyFactoryTest
     {
         $family = $this->factory->createFamily();
 
-        Assert::instanceOf($family, FamilyInterface::class);
+        self::assertInstanceOf(FamilyInterface::class, $family);
     }
 
     public function testCreateFamilyFromGlobalsReturnsValidFamily(): void
     {
         $family = $this->factory->createFamily();
 
-        Assert::false(empty($family->name));
-        Assert::instanceOf($family, FamilyInterface::class);
+        self::assertNotEmpty($family->name);
+        self::assertInstanceOf(FamilyInterface::class, $family);
     }
 }

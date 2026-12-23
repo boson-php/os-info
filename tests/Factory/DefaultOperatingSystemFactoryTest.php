@@ -5,27 +5,27 @@ declare(strict_types=1);
 namespace Boson\Component\OsInfo\Tests\Factory;
 
 use Boson\Component\OsInfo\Factory\DefaultOperatingSystemFactory;
+use Boson\Component\OsInfo\Family\Factory\FamilyFactoryInterface;
 use Boson\Component\OsInfo\FamilyInterface;
-use Boson\Component\OsInfo\Tests\Stub\RecordingFamilyFactory;
-use Testo\Assert;
-use Testo\Test;
+use Boson\Component\OsInfo\Tests\TestCase;
+use PHPUnit\Framework\Attributes\Group;
 
-#[Test]
-final class DefaultOperatingSystemFactoryTest
+#[Group('boson-php/os-info')]
+final class DefaultOperatingSystemFactoryTest extends TestCase
 {
     public function testConstructorWithDefaultFamilyFactory(): void
     {
         $factory = new DefaultOperatingSystemFactory();
 
-        Assert::instanceOf($factory, DefaultOperatingSystemFactory::class);
+        self::assertInstanceOf(DefaultOperatingSystemFactory::class, $factory);
     }
 
     public function testConstructorWithCustomFamilyFactory(): void
     {
-        $familyFactory = new RecordingFamilyFactory();
+        $familyFactory = $this->createMock(FamilyFactoryInterface::class);
         $factory = new DefaultOperatingSystemFactory($familyFactory);
 
-        Assert::instanceOf($factory, DefaultOperatingSystemFactory::class);
+        self::assertInstanceOf(DefaultOperatingSystemFactory::class, $factory);
     }
 
     public function testCreateOperatingSystemFromGlobalsReturnsValidOperatingSystem(): void
@@ -33,8 +33,8 @@ final class DefaultOperatingSystemFactoryTest
         $factory = new DefaultOperatingSystemFactory();
         $os = $factory->createOperatingSystem();
 
-        Assert::false(empty($os->name));
-        Assert::false(empty($os->version));
-        Assert::instanceOf($os->family, FamilyInterface::class);
+        self::assertNotEmpty($os->name);
+        self::assertNotEmpty($os->version);
+        self::assertInstanceOf(FamilyInterface::class, $os->family);
     }
 }

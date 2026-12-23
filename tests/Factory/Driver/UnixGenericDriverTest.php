@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace Boson\Component\OsInfo\Tests\Factory\Driver;
 
 use Boson\Component\OsInfo\Factory\Driver\UnixGenericDriver;
-use Boson\Component\OsInfo\Family;
-use Testo\Assert;
-use Testo\Lifecycle\BeforeTest;
-use Testo\Test;
+use Boson\Component\OsInfo\FamilyInterface;
+use Boson\Component\OsInfo\Tests\TestCase;
+use PHPUnit\Framework\Attributes\Before;
+use PHPUnit\Framework\Attributes\Group;
 
-#[Test]
-final class UnixGenericDriverTest
+#[Group('boson-php/os-info')]
+final class UnixGenericDriverTest extends TestCase
 {
     private UnixGenericDriver $driver;
 
-    #[BeforeTest]
+    #[Before]
     protected function setUpUnixGenericDriver(): void
     {
         $this->driver = new UnixGenericDriver();
@@ -23,57 +23,57 @@ final class UnixGenericDriverTest
 
     public function testTryGetVersionReturnsStringOrNull(): void
     {
-        $family = new Family('test');
+        $family = $this->createMock(FamilyInterface::class);
         $version = $this->driver->tryGetVersion($family);
 
         // Version can be null or a non-empty string
         if ($version !== null) {
-            Assert::string($version);
-            Assert::false(empty($version));
+            self::assertIsString($version);
+            self::assertNotEmpty($version);
         }
     }
 
     public function testTryGetVersionMatchesExpectedPattern(): void
     {
-        $family = new Family('test');
+        $family = $this->createMock(FamilyInterface::class);
         $version = $this->driver->tryGetVersion($family);
 
         if ($version !== null) {
             // Should match the pattern: digits followed by optional dots and digits
-            Assert::string($version)->matchesRegex('/^\d+(?:\.\d+){0,3}$/');
+            self::assertMatchesRegularExpression('/^\d+(?:\.\d+){0,3}$/', $version);
         }
     }
 
     public function testTryGetVersionExtractsVersionFromSystemRelease(): void
     {
-        $family = new Family('test');
+        $family = $this->createMock(FamilyInterface::class);
         $systemRelease = \php_uname('r');
         $version = $this->driver->tryGetVersion($family);
 
         if ($version !== null) {
             // The version should be a prefix of the system release
-            Assert::string($systemRelease)->startsWith($version);
+            self::assertStringStartsWith($version, $systemRelease);
         }
     }
 
     public function testTryGetVersionWithComplexReleaseString(): void
     {
-        $family = new Family('test');
+        $family = $this->createMock(FamilyInterface::class);
         $version = $this->driver->tryGetVersion($family);
 
         if ($version !== null) {
             // Should not contain any non-numeric or non-dot characters
-            Assert::string($version)->matchesRegex('/^[\d.]+$/');
+            self::assertMatchesRegularExpression('/^[\d.]+$/', $version);
         }
     }
 
     public function testTryGetVersionConsistency(): void
     {
-        $family = new Family('test');
+        $family = $this->createMock(FamilyInterface::class);
         $version1 = $this->driver->tryGetVersion($family);
         $version2 = $this->driver->tryGetVersion($family);
 
         // Should return the same result on subsequent calls
-        Assert::same($version2, $version1);
+        self::assertSame($version1, $version2);
     }
 }

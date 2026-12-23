@@ -6,17 +6,17 @@ namespace Boson\Component\OsInfo\Tests;
 
 use Boson\Component\OsInfo\FamilyInterface;
 use Boson\Component\OsInfo\StandardInterface;
-use Testo\Assert\ExpectNoAssertions;
-use Testo\Test;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Note: Changing the behavior of these tests is allowed ONLY when updating
  *       a MAJOR version of the package.
  */
-#[Test]
-final class CompatibilityTest
+#[Group('boson-php/os-info')]
+final class CompatibilityTest extends TestCase
 {
-    #[ExpectNoAssertions]
+    #[DoesNotPerformAssertions]
     public function testStandardInterfaceCompatibility(): void
     {
         new class implements StandardInterface {
@@ -37,7 +37,7 @@ final class CompatibilityTest
         };
     }
 
-    #[ExpectNoAssertions]
+    #[DoesNotPerformAssertions]
     public function testFamilyInterfaceCompatibility(): void
     {
         new class implements FamilyInterface {
@@ -51,6 +51,7 @@ final class CompatibilityTest
             public function toString(): string {}
 
             public function equals(mixed $other): bool {}
+
 
             public function is(FamilyInterface $family): bool {}
 

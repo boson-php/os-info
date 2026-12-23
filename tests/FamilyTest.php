@@ -6,71 +6,71 @@ namespace Boson\Component\OsInfo\Tests;
 
 use Boson\Component\OsInfo\Family;
 use Boson\Component\OsInfo\FamilyInterface;
-use Testo\Assert;
-use Testo\Expect;
-use Testo\Test;
+use PHPUnit\Framework\Attributes\Group;
 
-#[Test]
-final class FamilyTest
+#[Group('boson-php/os-info')]
+final class FamilyTest extends TestCase
 {
     public function testConstantsAreDefined(): void
     {
-        Assert::instanceOf(Family::Windows, FamilyInterface::class);
-        Assert::instanceOf(Family::Linux, FamilyInterface::class);
-        Assert::instanceOf(Family::Unix, FamilyInterface::class);
-        Assert::instanceOf(Family::BSD, FamilyInterface::class);
-        Assert::instanceOf(Family::Solaris, FamilyInterface::class);
-        Assert::instanceOf(Family::Darwin, FamilyInterface::class);
+        self::assertInstanceOf(FamilyInterface::class, Family::Windows);
+        self::assertInstanceOf(FamilyInterface::class, Family::Linux);
+        self::assertInstanceOf(FamilyInterface::class, Family::Unix);
+        self::assertInstanceOf(FamilyInterface::class, Family::BSD);
+        self::assertInstanceOf(FamilyInterface::class, Family::Solaris);
+        self::assertInstanceOf(FamilyInterface::class, Family::Darwin);
     }
 
     public function testTryFromWithValidValues(): void
     {
-        Assert::same(Family::tryFrom('windows'), Family::Windows);
-        Assert::same(Family::tryFrom('linux'), Family::Linux);
-        Assert::same(Family::tryFrom('unix'), Family::Unix);
-        Assert::same(Family::tryFrom('bsd'), Family::BSD);
-        Assert::same(Family::tryFrom('solaris'), Family::Solaris);
-        Assert::same(Family::tryFrom('darwin'), Family::Darwin);
+        self::assertSame(Family::Windows, Family::tryFrom('windows'));
+        self::assertSame(Family::Linux, Family::tryFrom('linux'));
+        self::assertSame(Family::Unix, Family::tryFrom('unix'));
+        self::assertSame(Family::BSD, Family::tryFrom('bsd'));
+        self::assertSame(Family::Solaris, Family::tryFrom('solaris'));
+        self::assertSame(Family::Darwin, Family::tryFrom('darwin'));
     }
 
     public function testTryFromWithCaseInsensitiveValues(): void
     {
-        Assert::same(Family::tryFrom('WINDOWS'), Family::Windows);
-        Assert::same(Family::tryFrom('Linux'), Family::Linux);
-        Assert::same(Family::tryFrom('Unix'), Family::Unix);
-        Assert::same(Family::tryFrom('BSD'), Family::BSD);
-        Assert::same(Family::tryFrom('SOLARIS'), Family::Solaris);
-        Assert::same(Family::tryFrom('Darwin'), Family::Darwin);
+        self::assertSame(Family::Windows, Family::tryFrom('WINDOWS'));
+        self::assertSame(Family::Linux, Family::tryFrom('Linux'));
+        self::assertSame(Family::Unix, Family::tryFrom('Unix'));
+        self::assertSame(Family::BSD, Family::tryFrom('BSD'));
+        self::assertSame(Family::Solaris, Family::tryFrom('SOLARIS'));
+        self::assertSame(Family::Darwin, Family::tryFrom('Darwin'));
     }
 
     public function testTryFromWithInvalidValues(): void
     {
-        Assert::null(Family::tryFrom('invalid'));
-        Assert::null(Family::tryFrom(''));
-        Assert::null(Family::tryFrom('win'));
-        Assert::null(Family::tryFrom('lin'));
+        self::assertNull(Family::tryFrom('invalid'));
+        self::assertNull(Family::tryFrom(''));
+        self::assertNull(Family::tryFrom('win'));
+        self::assertNull(Family::tryFrom('lin'));
     }
 
     public function testFromWithValidValues(): void
     {
-        Assert::same(Family::from('windows'), Family::Windows);
-        Assert::same(Family::from('linux'), Family::Linux);
-        Assert::same(Family::from('unix'), Family::Unix);
-        Assert::same(Family::from('bsd'), Family::BSD);
-        Assert::same(Family::from('solaris'), Family::Solaris);
-        Assert::same(Family::from('darwin'), Family::Darwin);
+        self::assertSame(Family::Windows, Family::from('windows'));
+        self::assertSame(Family::Linux, Family::from('linux'));
+        self::assertSame(Family::Unix, Family::from('unix'));
+        self::assertSame(Family::BSD, Family::from('bsd'));
+        self::assertSame(Family::Solaris, Family::from('solaris'));
+        self::assertSame(Family::Darwin, Family::from('darwin'));
     }
 
     public function testFromWithInvalidValuesThrowsValueError(): void
     {
-        Expect::exception(\ValueError::class)->withMessageContaining('"invalid" is not a valid backing value for enum-like Boson\Component\OsInfo\Family');
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('"invalid" is not a valid backing value for enum-like Boson\Component\OsInfo\Family');
 
         Family::from('invalid');
     }
 
     public function testFromWithEmptyStringThrowsValueError(): void
     {
-        Expect::exception(\ValueError::class)->withMessageContaining('"" is not a valid backing value for enum-like Boson\Component\OsInfo\Family');
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('"" is not a valid backing value for enum-like Boson\Component\OsInfo\Family');
 
         Family::from('');
     }
@@ -79,27 +79,27 @@ final class FamilyTest
     {
         $cases = Family::cases();
 
-        Assert::count($cases, 6);
-        Assert::contains($cases, Family::Windows);
-        Assert::contains($cases, Family::Linux);
-        Assert::contains($cases, Family::Unix);
-        Assert::contains($cases, Family::BSD);
-        Assert::contains($cases, Family::Solaris);
-        Assert::contains($cases, Family::Darwin);
+        self::assertCount(6, $cases);
+        self::assertContains(Family::Windows, $cases);
+        self::assertContains(Family::Linux, $cases);
+        self::assertContains(Family::Unix, $cases);
+        self::assertContains(Family::BSD, $cases);
+        self::assertContains(Family::Solaris, $cases);
+        self::assertContains(Family::Darwin, $cases);
     }
 
     public function testCasesReturnsUniqueInstances(): void
     {
         $cases = Family::cases();
 
-        Assert::same(\array_unique($cases, \SORT_REGULAR), $cases);
+        self::assertSame($cases, \array_unique($cases, \SORT_REGULAR));
     }
 
     public function testCreateFromGlobalsReturnsFamilyInterface(): void
     {
         $family = Family::createFromGlobals();
 
-        Assert::instanceOf($family, FamilyInterface::class);
+        self::assertInstanceOf(FamilyInterface::class, $family);
     }
 
     public function testCreateFromGlobalsReturnsSameInstanceOnSubsequentCalls(): void
@@ -107,57 +107,57 @@ final class FamilyTest
         $family1 = Family::createFromGlobals();
         $family2 = Family::createFromGlobals();
 
-        Assert::same($family2, $family1);
+        self::assertSame($family1, $family2);
     }
 
     public function testCreateFromGlobalsReturnsValidFamily(): void
     {
         $family = Family::createFromGlobals();
 
-        Assert::false(empty($family->name));
-        Assert::instanceOf($family, FamilyInterface::class);
+        self::assertNotEmpty($family->name);
+        self::assertInstanceOf(FamilyInterface::class, $family);
     }
 
     public function testFamilyHierarchy(): void
     {
         // Linux is a descendant of Unix
-        Assert::true(Family::Linux->is(Family::Unix));
+        self::assertTrue(Family::Linux->is(Family::Unix));
 
         // BSD is a descendant of Unix
-        Assert::true(Family::BSD->is(Family::Unix));
+        self::assertTrue(Family::BSD->is(Family::Unix));
 
         // Solaris is a descendant of BSD and Unix
-        Assert::true(Family::Solaris->is(Family::BSD));
-        Assert::true(Family::Solaris->is(Family::Unix));
+        self::assertTrue(Family::Solaris->is(Family::BSD));
+        self::assertTrue(Family::Solaris->is(Family::Unix));
 
         // Darwin is a descendant of BSD and Unix
-        Assert::true(Family::Darwin->is(Family::BSD));
-        Assert::true(Family::Darwin->is(Family::Unix));
+        self::assertTrue(Family::Darwin->is(Family::BSD));
+        self::assertTrue(Family::Darwin->is(Family::Unix));
 
         // Windows is not a descendant of Unix
-        Assert::false(Family::Windows->is(Family::Unix));
+        self::assertFalse(Family::Windows->is(Family::Unix));
 
         // Unix is not a descendant of Linux
-        Assert::false(Family::Unix->is(Family::Linux));
+        self::assertFalse(Family::Unix->is(Family::Linux));
     }
 
     public function testFamilyNames(): void
     {
-        Assert::same(Family::Windows->name, 'Windows');
-        Assert::same(Family::Linux->name, 'Linux');
-        Assert::same(Family::Unix->name, 'Unix');
-        Assert::same(Family::BSD->name, 'BSD');
-        Assert::same(Family::Solaris->name, 'Solaris');
-        Assert::same(Family::Darwin->name, 'Darwin');
+        self::assertSame('Windows', Family::Windows->name);
+        self::assertSame('Linux', Family::Linux->name);
+        self::assertSame('Unix', Family::Unix->name);
+        self::assertSame('BSD', Family::BSD->name);
+        self::assertSame('Solaris', Family::Solaris->name);
+        self::assertSame('Darwin', Family::Darwin->name);
     }
 
     public function testFamilyParents(): void
     {
-        Assert::null(Family::Windows->parent);
-        Assert::null(Family::Unix->parent);
-        Assert::same(Family::Linux->parent, Family::Unix);
-        Assert::same(Family::BSD->parent, Family::Unix);
-        Assert::same(Family::Solaris->parent, Family::BSD);
-        Assert::same(Family::Darwin->parent, Family::BSD);
+        self::assertNull(Family::Windows->parent);
+        self::assertNull(Family::Unix->parent);
+        self::assertSame(Family::Unix, Family::Linux->parent);
+        self::assertSame(Family::Unix, Family::BSD->parent);
+        self::assertSame(Family::BSD, Family::Solaris->parent);
+        self::assertSame(Family::BSD, Family::Darwin->parent);
     }
 }
