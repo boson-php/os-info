@@ -8,27 +8,33 @@ use Boson\Component\OsInfo\FamilyInterface;
 
 /**
  * @phpstan-require-implements FamilyInterface
+ *
+ * @internal this is an internal library trait, please do not use it in your code
+ * @psalm-internal Boson\Component\OsInfo
  */
 trait FamilyImpl
 {
-    public function __construct(
-        /**
-         * @var non-empty-string
-         */
-        public readonly string $name,
-        public readonly ?FamilyInterface $parent = null,
-    ) {}
+    /**
+     * @var non-empty-string
+     */
+    public readonly string $name;
+
+    public readonly ?FamilyInterface $parent;
 
     public function is(FamilyInterface $family): bool
     {
-        return $this === $family || $this->parent?->is($family) === true;
+        return $this->equals($family)
+            || $this->parent?->is($family) === true;
     }
 
+    /**
+     * The name is case-insensitive.
+     */
     public function equals(mixed $other): bool
     {
         return $other === $this
             || ($other instanceof FamilyInterface
-                && $other->name === $this->name);
+                && \strcasecmp($other->name, $this->name) === 0);
     }
 
     public function toString(): string
@@ -38,6 +44,6 @@ trait FamilyImpl
 
     public function __toString(): string
     {
-        return $this->toString();
+        return $this->name;
     }
 }

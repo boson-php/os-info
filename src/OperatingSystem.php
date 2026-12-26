@@ -5,87 +5,51 @@ declare(strict_types=1);
 namespace Boson\Component\OsInfo;
 
 use Boson\Component\OsInfo\Factory\DefaultOperatingSystemFactory;
-use Boson\Component\OsInfo\Factory\InMemoryOperatingSystemFactory;
-use Boson\Component\OsInfo\Factory\OperatingSystemFactoryInterface;
 
 final readonly class OperatingSystem
 {
-    /**
-     * Gets the list of standards supported by this operating system.
-     *
-     * @var list<StandardInterface>
-     */
-    public array $standards;
-
-    /**
-     * @param iterable<mixed, StandardInterface> $standards
-     */
     public function __construct(
-        /**
-         * Gets the family this operating system belongs to.
-         */
         public FamilyInterface $family,
         /**
-         * Gets the name of the operating system.
-         *
-         * The name should be a non-empty string that uniquely identifies this
-         * operating system. For example, "Ubuntu 22.04 LTS" or "Windows 11".
+         * Gets the name of the operating system, like "Ubuntu",
+         * "Windows 11" or "macOS".
          *
          * @var non-empty-string
          */
         public string $name,
         /**
-         * Gets the version of the operating system.
+         * Gets the version of the operating system, like "24.04",
+         * "10.0.26100" or "15.4".
          *
-         * @var non-empty-string
+         * @var non-empty-string|null
          */
-        public string $version,
+        public ?string $version = null,
         /**
-         * Gets the codename of the operating system.
+         * Gets the name of the release, like "Noble Numbat",
+         * "24H2" or "Sequoia".
          *
          * @var non-empty-string|null
          */
         public ?string $codename = null,
         /**
-         * Gets the edition of the operating system.
+         * Gets the edition of the operating system, like
+         * "Workstation Edition" or "Professional".
          *
          * @var non-empty-string|null
          */
         public ?string $edition = null,
-        iterable $standards = [],
-    ) {
-        $this->standards = \iterator_to_array($standards, false);
-    }
+    ) {}
 
     /**
+     * Returns the current operating system.
+     *
      * @api
      */
     public static function createFromGlobals(): self
     {
-        static $factory = new InMemoryOperatingSystemFactory(
-            delegate: new DefaultOperatingSystemFactory(),
-        );
+        static $os = new DefaultOperatingSystemFactory()
+            ->createOperatingSystem();
 
-        /** @var OperatingSystemFactoryInterface $factory */
-        return $factory->createOperatingSystem();
-    }
-
-    /**
-     * Checks if this operating system supports the given standard.
-     *
-     * This method checks if any of the standards supported by this operating
-     * system (including standards of its family) supports the given standard.
-     *
-     * @api
-     */
-    public function isSupports(StandardInterface $standard): bool
-    {
-        foreach ($this->standards as $actual) {
-            if ($actual->is($standard)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $os;
     }
 }

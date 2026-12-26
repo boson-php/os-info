@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Boson\Component\OsInfo;
 
+use Boson\Component\OsInfo\Exception\InvalidFamilyException;
 use Boson\Component\OsInfo\Family\Factory\DefaultFamilyFactory;
-use Boson\Component\OsInfo\Family\Factory\FamilyFactoryInterface;
-use Boson\Component\OsInfo\Family\Factory\InMemoryFamilyFactory;
 use Boson\Component\OsInfo\Family\FamilyImpl;
 
 require_once __DIR__ . '/Family/constants.php';
 
 /**
  * Implements enum-like structure representing predefined
- * operating system families.
+ * families of operating systems.
  *
  * Note: Impossible to implement via native PHP enum due to lack of support
  *       for properties: https://externals.io/message/126332
@@ -23,70 +22,89 @@ final readonly class Family implements FamilyInterface
     use FamilyImpl;
 
     /**
-     * Represents the Windows family of operating systems.
+     * Creates the family with the given name and parent.
+     *
+     * ```
+     * new Family('Android', parent: Family::Linux);
+     * ```
+     *
+     * @throws InvalidFamilyException in case of the name is empty
+     */
+    public function __construct(string $name, ?FamilyInterface $parent = null)
+    {
+        if ($name === '') {
+            throw InvalidFamilyException::becauseNameIsEmpty();
+        }
+
+        $this->name = $name;
+        $this->parent = $parent;
+    }
+
+    /**
+     * Microsoft Windows
      *
      * @noinspection PhpUndefinedConstantInspection
      */
     public const FamilyInterface Windows = Family\WINDOWS;
 
     /**
-     * Represents the Linux family of operating systems.
+     * Linux distributions, a descendant of the {@see Family::Unix}
      *
      * @noinspection PhpUndefinedConstantInspection
      */
     public const FamilyInterface Linux = Family\LINUX;
 
     /**
-     * Represents the Unix family of operating systems.
+     * The common ancestor of all Unix-like systems
      *
      * @noinspection PhpUndefinedConstantInspection
      */
     public const FamilyInterface Unix = Family\UNIX;
 
     /**
-     * BSD operating system family.
+     * BSD systems (like FreeBSD), a descendant of the {@see Family::Unix}
      *
      * @noinspection PhpUndefinedConstantInspection
      */
     public const FamilyInterface BSD = Family\BSD;
 
     /**
-     * Solaris operating system family.
+     * Solaris and illumos systems, a descendant of the {@see Family::Unix}
      *
      * @noinspection PhpUndefinedConstantInspection
      */
     public const FamilyInterface Solaris = Family\SOLARIS;
 
     /**
-     * Darwin operating system family.
+     * macOS, a descendant of the {@see Family::BSD}
      *
      * @noinspection PhpUndefinedConstantInspection
      */
     public const FamilyInterface Darwin = Family\DARWIN;
 
     /**
-     * @var non-empty-array<non-empty-lowercase-string, FamilyInterface>
+     * @var non-empty-array<non-empty-string, FamilyInterface>
      */
     private const array CASES = [
-        'windows' => self::Windows,
-        'unix' => self::Unix,
-        'linux' => self::Linux,
-        'bsd' => self::BSD,
-        'solaris' => self::Solaris,
-        'darwin' => self::Darwin,
+        'Windows' => self::Windows,
+        'Unix' => self::Unix,
+        'Linux' => self::Linux,
+        'BSD' => self::BSD,
+        'Solaris' => self::Solaris,
+        'Darwin' => self::Darwin,
     ];
 
     /**
+     * Returns the family of the current operating system.
+     *
      * @api
      */
     public static function createFromGlobals(): FamilyInterface
     {
-        static $factory = new InMemoryFamilyFactory(
-            delegate: new DefaultFamilyFactory(),
-        );
+        static $family = new DefaultFamilyFactory()
+            ->createFamily();
 
-        /** @var FamilyFactoryInterface $factory */
-        return $factory->createFamily();
+        return $family;
     }
 
     /**
@@ -94,12 +112,10 @@ final readonly class Family implements FamilyInterface
      * if any. If there is no matching case defined, it will return {@see null}.
      *
      * @api
-     *
-     * @param non-empty-string $value
      */
     public static function tryFrom(string $value): ?FamilyInterface
     {
-        return self::CASES[\strtolower($value)] ?? null;
+        return self::CASES[$value] ?? null;
     }
 
     /**
@@ -108,8 +124,6 @@ final readonly class Family implements FamilyInterface
      * it will throw {@see \ValueError}.
      *
      * @api
-     *
-     * @param non-empty-string $value
      *
      * @throws \ValueError if there is no matching case defined
      */
@@ -134,5 +148,104 @@ final readonly class Family implements FamilyInterface
     public static function cases(): array
     {
         return \array_values(self::CASES);
+    }
+
+    /**
+     * Checks whether the case-insensitive name belongs
+     * to a predefined family.
+     *
+     * ```
+     * Family::isBuiltin('linux'); // true
+     * Family::isBuiltin('Haiku'); // false
+     * ```
+     *
+     * @api
+     */
+    public static function isBuiltin(string $family): bool
+    {
+        return self::findByName($family) !== null;
+    }
+
+    /**
+     * Returns the family by its case-insensitive name. The same name
+     * is the same family.
+     *
+     * ```
+     * assert(Family::of('linux') === Family::Linux);
+     * assert(Family::of('Haiku') === Family::of('haiku'));
+     * ```
+     *
+     * A custom family may be defined by the function:
+     *
+     * ```
+     * $family = Family::of('Android', static fn(Family $base) => new Family(
+     *     name: $base->name,
+     *     parent: Family::Linux,
+     * ));
+     * ```
+     *
+     * @api
+     *
+     * @param (\Closure(self): FamilyInterface)|null $otherwise defines
+     *        the family which is neither predefined nor defined yet
+     *
+     * @throws InvalidFamilyException in case of the name is empty
+     */
+    public static function of(\Stringable|string $family, ?\Closure $otherwise = null): FamilyInterface
+    {
+        if ($family instanceof FamilyInterface) {
+            return $family;
+        }
+
+        /**
+         * Note: The value must not be the family itself, otherwise the
+         *       entry keeps its own key alive until the cycle collection.
+         *
+         * @var \WeakMap<FamilyInterface, true> $created
+         */
+        static $created = new \WeakMap();
+
+        $name = (string) $family;
+        $known = self::findByName($name);
+
+        if ($known !== null) {
+            return $known;
+        }
+
+        foreach ($created as $existing => $_) {
+            if (\strcasecmp($existing->name, $name) === 0) {
+                return $existing;
+            }
+        }
+
+        $created[$result = self::create(new self($name), $otherwise)] = true;
+
+        return $result;
+    }
+
+    /**
+     * @param (\Closure(self): FamilyInterface)|null $otherwise
+     */
+    private static function create(self $base, ?\Closure $otherwise): FamilyInterface
+    {
+        if ($otherwise === null) {
+            return $base;
+        }
+
+        return $otherwise($base);
+    }
+
+    /**
+     * Returns the predefined family by its case-insensitive name.
+     */
+    private static function findByName(string $name): ?FamilyInterface
+    {
+        foreach (self::CASES as $case) {
+            if (\strcasecmp($case->name, $name) === 0) {
+                return $case;
+            }
+        }
+
+        return null;
     }
 }

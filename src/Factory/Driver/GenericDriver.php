@@ -6,41 +6,42 @@ namespace Boson\Component\OsInfo\Factory\Driver;
 
 use Boson\Component\OsInfo\Family;
 use Boson\Component\OsInfo\FamilyInterface;
-use Boson\Component\OsInfo\Standard;
-use Boson\Component\OsInfo\StandardInterface;
 
 final readonly class GenericDriver implements
     NameDriverInterface,
-    VersionDriverInterface,
-    StandardsDriverInterface
+    VersionDriverInterface
 {
+    public function __construct(
+        private ?string $release = null,
+    ) {}
+
     /**
      * @return non-empty-string
      */
     public function tryGetName(FamilyInterface $family): string
     {
-        /** @var non-empty-string */
-        return \php_uname('s');
+        // The name of the system is defined on each OS
+        return \php_uname('s'); // @phpstan-ignore return.type
     }
 
-    /**
-     * @return non-empty-string
-     */
-    public function tryGetVersion(FamilyInterface $family): string
+    public function tryGetVersion(FamilyInterface $family): ?string
     {
-        /** @var non-empty-string */
-        return \php_uname('r');
-    }
-
-    /**
-     * @return list<StandardInterface>
-     */
-    public function tryGetStandards(FamilyInterface $family): array
-    {
-        if ($family->is(Family::Unix)) {
-            return [Standard::Posix];
+        // The kernels of Linux and Darwin are versioned separately of the systems
+        if ($family->is(Family::Linux) || $family->is(Family::Darwin)) {
+            return null;
         }
 
-        return [];
+        $release = $this->release ?? \php_uname('r');
+
+        // The numeric part (like "13.2" of the "13.2-RELEASE")
+        \preg_match('/^\d+(?:\.\d+){0,3}/', $release, $matches);
+
+        $version = $matches[0] ?? $release;
+
+        if ($version === '') {
+            return null;
+        }
+
+        return $version;
     }
 }

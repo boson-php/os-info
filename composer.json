@@ -17,9 +17,11 @@
     "require": {
         "php": "^8.4",
         "ext-pcre": "*",
-        "ext-ffi": "*",
-        "ffi/env": "^1.0",
-        "boson-php/value-object-contracts": "^0.20"
+        "boson-php/value-object-contracts": "^0.20",
+        "ffi/env": "^1.0"
+    },
+    "suggest": {
+        "ext-ffi": "Required to read the Windows codename and edition from the registry"
     },
     "autoload": {
         "psr-4": {
@@ -30,6 +32,7 @@
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-strict-rules": "^2.1",
+        "testo/error-handler": "^0.1.2",
         "testo/testo": "^0.10.62"
     },
     "autoload-dev": {

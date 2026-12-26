@@ -5,36 +5,82 @@ declare(strict_types=1);
 namespace Boson\Component\OsInfo\Tests\Factory;
 
 use Boson\Component\OsInfo\Factory\DefaultOperatingSystemFactory;
+use Boson\Component\OsInfo\Factory\Driver\EnvDriver;
+use Boson\Component\OsInfo\Family;
+use Boson\Component\OsInfo\Family\Factory\FamilyFactoryInterface;
 use Boson\Component\OsInfo\FamilyInterface;
-use Boson\Component\OsInfo\Tests\Stub\RecordingFamilyFactory;
+use FFI\Env\Runtime;
 use Testo\Assert;
+use Testo\Core\Exception\SkipTest;
+use Testo\Lifecycle\AfterTest;
+use Testo\Lifecycle\BeforeTest;
 use Testo\Test;
 
 #[Test]
 final class DefaultOperatingSystemFactoryTest
 {
-    public function testConstructorWithDefaultFamilyFactory(): void
-    {
-        $factory = new DefaultOperatingSystemFactory();
+    private array $originalServer;
 
-        Assert::instanceOf($factory, DefaultOperatingSystemFactory::class);
+    #[BeforeTest]
+    public function setUpEnvVariables(): void
+    {
+        $this->originalServer = $_SERVER;
     }
 
-    public function testConstructorWithCustomFamilyFactory(): void
+    #[AfterTest]
+    public function rollbackEnvVariables(): void
     {
-        $familyFactory = new RecordingFamilyFactory();
-        $factory = new DefaultOperatingSystemFactory($familyFactory);
-
-        Assert::instanceOf($factory, DefaultOperatingSystemFactory::class);
+        $_SERVER = $this->originalServer;
     }
 
-    public function testCreateOperatingSystemFromGlobalsReturnsValidOperatingSystem(): void
+    public function testCustomFamilyFactoryIsUsed(): void
     {
-        $factory = new DefaultOperatingSystemFactory();
-        $os = $factory->createOperatingSystem();
+        $family = new Family('Test');
 
-        Assert::false(empty($os->name));
-        Assert::false(empty($os->version));
-        Assert::instanceOf($os->family, FamilyInterface::class);
+        $familyFactory = new readonly class ($family) implements FamilyFactoryInterface {
+            public function __construct(
+                private FamilyInterface $family,
+            ) {}
+
+            public function createFamily(): FamilyInterface
+            {
+                return $this->family;
+            }
+        };
+
+        $os = new DefaultOperatingSystemFactory($familyFactory)->createOperatingSystem();
+
+        Assert::same($os->family, $family);
+        // The information of an unknown family is generic
+        Assert::same($os->name, \php_uname('s'));
+    }
+
+    /**
+     * The "BOSON_OS_*" overrides take precedence over the detection.
+     */
+    public function testEnvironmentOverridesDetection(): void
+    {
+        $_SERVER[EnvDriver::DEFAULT_OVERRIDE_ENV_NAME] = 'Test OS';
+        $_SERVER[EnvDriver::DEFAULT_OVERRIDE_ENV_VERSION] = '42.0';
+
+        $os = new DefaultOperatingSystemFactory()->createOperatingSystem();
+
+        Assert::same($os->name, 'Test OS');
+        Assert::same($os->version, '42.0');
+    }
+
+    /**
+     * The codename of Windows is known only to the registry.
+     */
+    public function testWindowsRegistryIsUsed(): void
+    {
+        if (\PHP_OS_FAMILY !== 'Windows' || !Runtime::isAvailable()) {
+            throw new SkipTest('The test requires Windows and FFI');
+        }
+
+        $os = new DefaultOperatingSystemFactory()->createOperatingSystem();
+
+        Assert::notNull($os->codename);
+        Assert::notNull($os->edition);
     }
 }

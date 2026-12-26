@@ -1,14 +1,13 @@
 ---
 name: boson-os-info
-description: Explains how to detect the current operating system and its family in PHP with the boson-php/os-info package (namespace Boson\Component\OsInfo, classes OperatingSystem, Family, FamilyInterface, Standard). Use when code needs the OS name, version, codename or edition, has to branch on Windows, Linux, macOS (Darwin), BSD, Solaris or Unix-like systems, checks POSIX support, or is about to compare PHP_OS_FAMILY or PHP_OS by hand.
+description: Explains how to detect the current operating system and its family in PHP with the boson-php/os-info package (classes OperatingSystem, Family, FamilyInterface). Use when code needs the OS name, version, codename or edition, has to branch on Windows, Linux, macOS (Darwin), BSD, Solaris or Unix-like systems, or is about to compare PHP_OS_FAMILY or PHP_OS by hand.
 ---
 
 # boson-os-info
 
 `boson-php/os-info` detects the operating system the PHP process runs on: its
-family (Windows, Linux, Darwin, ...), name, version, codename, edition and the
-supported standards. Families form a hierarchy, so "any Unix-like system" is
-one check.
+family (Windows, Linux, Darwin, ...) and its name, version, codename and
+edition. Families form a hierarchy, so "any Unix-like system" is one check.
 
 ## Install
 
@@ -16,7 +15,9 @@ one check.
 composer require boson-php/os-info
 ```
 
-Requires PHP `^8.4`, `ext-pcre` and `ext-ffi`.
+- PHP `^8.4` and `ext-pcre` are required.
+- `ext-ffi` is optional. Without it the codename and the edition are `null` on
+  Windows, the name and version are still detected.
 
 ## Detect the current OS
 
@@ -26,14 +27,22 @@ use Boson\Component\OsInfo\OperatingSystem;
 $os = OperatingSystem::createFromGlobals();
 
 echo $os->family;   // "Windows" (a FamilyInterface, castable to string)
-echo $os->name;     // "Windows 11 Pro"
-echo $os->version;  // "10.0.26300"
-echo $os->codename; // "26H2"
+echo $os->name;     // "Windows 11"
+echo $os->version;  // "10.0.26100"
+echo $os->codename; // "24H2"
 echo $os->edition;  // "Professional"
 ```
 
-All of them are readonly properties, there are no getters. `name` and
-`version` are always non-empty strings, `codename` and `edition` are `?string`.
+All five are readonly properties, there are no getters. `name` is always a
+non-empty string, `version`, `codename` and `edition` are `?string`:
+
+```php
+$label = $os->name;
+
+if ($os->version !== null) {
+    $label .= ' ' . $os->version; // "Ubuntu 24.04"
+}
+```
 
 ## Detect only the family
 
@@ -48,6 +57,8 @@ echo $family->name;           // "Linux"
 echo $family->parent?->name;  // "Unix", parent is null for a root family
 ```
 
+`OperatingSystem::createFromGlobals()->family` is the same object.
+
 ## Check the family
 
 Predefined families are the constants `Family::Windows`, `Family::Linux`,
@@ -58,8 +69,8 @@ Predefined families are the constants `Family::Windows`, `Family::Linux`,
 Windows
 Unix
 ├── Linux
+├── Solaris
 └── BSD
-    ├── Solaris
     └── Darwin
 ```
 
@@ -69,7 +80,7 @@ platform branching almost always needs:
 ```php
 $family->is(Family::Windows); // Windows only
 $family->is(Family::Unix);    // Linux, BSD, Solaris, Darwin and Unix itself
-$family->is(Family::BSD);     // BSD, Solaris and Darwin (macOS)
+$family->is(Family::BSD);     // BSD and Darwin (macOS)
 
 Family::Darwin->is(Family::Unix); // true
 Family::Unix->is(Family::Darwin); // false
@@ -86,48 +97,53 @@ if ($family === Family::BSD) {
 ## Convert names to families
 
 `Family` is enum-like (a class with typed constants, not a native `enum`).
-Name lookup is case-insensitive.
+`from()` and `tryFrom()` accept only the exact name (the `->name` of the
+constants), like a native enum. `of()` and `isBuiltin()` are case-insensitive.
 
 ```php
-Family::from('LINUX');     // Family::Linux
-Family::from('wtf');       // throws \ValueError
-Family::tryFrom('wtf');    // null
-Family::cases();           // [Windows, Unix, Linux, BSD, Solaris, Darwin]
+Family::from('Linux');      // Family::Linux
+Family::from('linux');      // throws \ValueError
+Family::tryFrom('linux');   // null
+Family::cases();            // [Windows, Unix, Linux, BSD, Solaris, Darwin]
+
+Family::of('linux');        // Family::Linux
+Family::of('Haiku');        // custom family named "Haiku"
+Family::isBuiltin('linux'); // true
+Family::isBuiltin('Haiku'); // false
 ```
 
-A custom family may be declared with a parent to join the hierarchy:
+`of()` never fails on an unknown name (only on an empty one, with
+`InvalidFamilyException`), it returns a custom family without a parent. Use it
+for names that come from outside. The same name gives the same object while
+that object is in use.
+
+To define a custom family with a parent, pass a function. It is called only
+when the name is neither predefined nor defined yet. Its result is returned by
+the next `of()` calls with the same name, so keep the name of `$base`:
 
 ```php
-$android = new Family('Android', Family::Linux);
+$android = Family::of('Android', static fn(Family $base) => new Family(
+    name: $base->name,
+    parent: Family::Linux,
+));
 
-$android->is(Family::Unix); // true
+$android->is(Family::Unix);        // true
+Family::of('Android') === $android; // true
 ```
-
-## Standards
-
-`$os->standards` is a `list<StandardInterface>`. The only predefined standard
-is `Standard::Posix`:
-
-```php
-use Boson\Component\OsInfo\Standard;
-
-if ($os->isSupports(Standard::Posix)) {
-    // POSIX API is available
-}
-```
-
-`Standard` has the same `from()`, `tryFrom()` and `cases()` as `Family`, and a
-custom one is created with `new Standard('name', $parent)`.
 
 ## Override detection (tests, CI)
 
 The detected values can be replaced with the environment variables
-`BOSON_OS_FAMILY`, `BOSON_OS_NAME`, `BOSON_OS_VERSION`, `BOSON_OS_CODENAME`,
-`BOSON_OS_EDITION` and `BOSON_OS_STANDARDS` (a list separated by `:` or `;`):
+`BOSON_OS_FAMILY`, `BOSON_OS_NAME`, `BOSON_OS_VERSION`, `BOSON_OS_CODENAME`
+and `BOSON_OS_EDITION`:
 
 ```bash
 BOSON_OS_FAMILY=Linux BOSON_OS_NAME="Custom OS" BOSON_OS_VERSION=1.0 php app.php
 ```
+
+The family override does not emulate another system: the values without their own
+override may describe the real one. Override the name and the version together
+with the family.
 
 ## Gotchas
 
@@ -138,21 +154,23 @@ BOSON_OS_FAMILY=Linux BOSON_OS_NAME="Custom OS" BOSON_OS_VERSION=1.0 php app.php
   `$family->is(Family::Unix)`.
 - `Family::Linux` and the other constants are `FamilyInterface` objects, not
   instances of `Family` and not enum cases. Type-hint `FamilyInterface`,
-  never `Family`, and do not use `instanceof Family` or `->value`. The same
-  applies to `Standard` and `StandardInterface`.
-- `is()` compares by identity, so `new Family('Linux')` is not
-  `Family::Linux`. Use the constants or `Family::from()` for predefined names.
-  `equals()` compares the exact `name` of two objects.
-- A `match ($family) { Family::Linux => ... }` misses descendants and custom
-  families. Add a `default` arm or use `is()`.
-- An OS family that is not predefined is not an error: the family is a custom
-  root one for which every `is(Family::X)` is `false`, so always keep a
-  fallback branch.
-- `BOSON_OS_FAMILY` and `BOSON_OS_STANDARDS` accept predefined names only,
-  unknown values are ignored.
-- `codename` and `edition` are frequently `null`. Never concatenate or parse
-  them unchecked.
-- The format of `version` differs between systems. Do not assume semver.
+  never `Family`, and do not use `instanceof Family` or `->value`.
+- A `match ($family) { Family::Linux => ... }` compares by identity, so it
+  misses descendants and families created with `new Family(...)`. Add a
+  `default` arm or use `is()`.
+- Two custom families with the same name created by `new` are different
+  objects. Compare them with `equals()` (case-insensitive name) or get them
+  through `Family::of()`.
+- `new` creates exactly what is given and does not look predefined values up:
+  `new Family('Linux')` has no parent, so its `is(Family::Unix)` is `false`.
+  Prefer `of()`, which resolves predefined names.
+- An OS that PHP does not recognise is not an error: the family is a custom
+  root one (for example named "Unknown") for which every `is(Family::X)` is
+  `false`, so always keep a fallback branch.
+- `version`, `codename` and `edition` are frequently `null`, on any system.
+  Never concatenate or parse them unchecked.
+- The format of `version` differs between systems ("10.0.26100", "24.04",
+  "15.4"). Do not assume semver.
 - Both `createFromGlobals()` methods cache the result for the lifetime of the
-  process. The overrides are read from `$_SERVER`, so they must be real
-  environment variables of the process: a `putenv()` call has no effect.
+  process. Environment overrides must be set before the first call, later
+  changes are ignored.

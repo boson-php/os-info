@@ -11,30 +11,22 @@ final readonly class WindowsGenericDriver implements
     NameDriverInterface,
     VersionDriverInterface
 {
-    /**
-     * @return non-empty-string|null
-     */
     public function tryGetName(FamilyInterface $family): ?string
     {
         if (!$family->is(Family::Windows)) {
             return null;
         }
 
-        \preg_match('/.+\((.+?)\)/', \php_uname('v'), $matches);
+        // The name of the "build 22631 (Windows 11)"
+        \preg_match('/\(([^()]+)\)$/', \php_uname('v'), $matches);
 
-        /** @var non-empty-string */
-        return $matches[1];
+        return $matches[1] ?? null;
     }
 
-    /**
-     * @return non-empty-string|null
-     */
     public function tryGetVersion(FamilyInterface $family): ?string
     {
-        if (!\defined('PHP_WINDOWS_VERSION_MAJOR')
-            || !\defined('PHP_WINDOWS_VERSION_MINOR')
-            || !\defined('PHP_WINDOWS_VERSION_BUILD')
-        ) {
+        // PHP defines all "PHP_WINDOWS_VERSION_*" constants on Windows
+        if (!$family->is(Family::Windows) || !\defined('PHP_WINDOWS_VERSION_BUILD')) {
             return null;
         }
 

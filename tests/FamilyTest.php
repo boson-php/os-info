@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Boson\Component\OsInfo\Tests;
 
+use Boson\Component\OsInfo\Exception\InvalidFamilyException;
 use Boson\Component\OsInfo\Family;
-use Boson\Component\OsInfo\FamilyInterface;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
@@ -13,34 +13,24 @@ use Testo\Test;
 #[Test]
 final class FamilyTest
 {
-    public function testConstantsAreDefined(): void
+    public function testEachCaseIsResolvedByItsName(): void
     {
-        Assert::instanceOf(Family::Windows, FamilyInterface::class);
-        Assert::instanceOf(Family::Linux, FamilyInterface::class);
-        Assert::instanceOf(Family::Unix, FamilyInterface::class);
-        Assert::instanceOf(Family::BSD, FamilyInterface::class);
-        Assert::instanceOf(Family::Solaris, FamilyInterface::class);
-        Assert::instanceOf(Family::Darwin, FamilyInterface::class);
+        foreach (Family::cases() as $case) {
+            Assert::same(Family::tryFrom($case->name), $case);
+            Assert::same(Family::from($case->name), $case);
+            Assert::same(Family::of($case->name), $case);
+        }
     }
 
-    public function testTryFromWithValidValues(): void
+    public function testOnlyExactNameIsCase(): void
     {
-        Assert::same(Family::tryFrom('windows'), Family::Windows);
-        Assert::same(Family::tryFrom('linux'), Family::Linux);
-        Assert::same(Family::tryFrom('unix'), Family::Unix);
-        Assert::same(Family::tryFrom('bsd'), Family::BSD);
-        Assert::same(Family::tryFrom('solaris'), Family::Solaris);
-        Assert::same(Family::tryFrom('darwin'), Family::Darwin);
-    }
+        foreach (Family::cases() as $case) {
+            $name = \strtolower($case->name);
 
-    public function testTryFromWithCaseInsensitiveValues(): void
-    {
-        Assert::same(Family::tryFrom('WINDOWS'), Family::Windows);
-        Assert::same(Family::tryFrom('Linux'), Family::Linux);
-        Assert::same(Family::tryFrom('Unix'), Family::Unix);
-        Assert::same(Family::tryFrom('BSD'), Family::BSD);
-        Assert::same(Family::tryFrom('SOLARIS'), Family::Solaris);
-        Assert::same(Family::tryFrom('Darwin'), Family::Darwin);
+            Assert::null(Family::tryFrom($name));
+            Assert::same(Family::of($name), $case);
+            Assert::true(Family::isBuiltin($name));
+        }
     }
 
     public function testTryFromWithInvalidValues(): void
@@ -51,93 +41,59 @@ final class FamilyTest
         Assert::null(Family::tryFrom('lin'));
     }
 
-    public function testFromWithValidValues(): void
-    {
-        Assert::same(Family::from('windows'), Family::Windows);
-        Assert::same(Family::from('linux'), Family::Linux);
-        Assert::same(Family::from('unix'), Family::Unix);
-        Assert::same(Family::from('bsd'), Family::BSD);
-        Assert::same(Family::from('solaris'), Family::Solaris);
-        Assert::same(Family::from('darwin'), Family::Darwin);
-    }
-
     public function testFromWithInvalidValuesThrowsValueError(): void
     {
-        Expect::exception(\ValueError::class)->withMessageContaining('"invalid" is not a valid backing value for enum-like Boson\Component\OsInfo\Family');
+        Expect::exception(\ValueError::class)
+            ->withMessage('"invalid" is not a valid backing value for enum-like Boson\Component\OsInfo\Family');
 
         Family::from('invalid');
     }
 
-    public function testFromWithEmptyStringThrowsValueError(): void
-    {
-        Expect::exception(\ValueError::class)->withMessageContaining('"" is not a valid backing value for enum-like Boson\Component\OsInfo\Family');
-
-        Family::from('');
-    }
-
     public function testCasesReturnsAllFamilies(): void
     {
-        $cases = Family::cases();
-
-        Assert::count($cases, 6);
-        Assert::contains($cases, Family::Windows);
-        Assert::contains($cases, Family::Linux);
-        Assert::contains($cases, Family::Unix);
-        Assert::contains($cases, Family::BSD);
-        Assert::contains($cases, Family::Solaris);
-        Assert::contains($cases, Family::Darwin);
+        Assert::same(Family::cases(), [
+            Family::Windows,
+            Family::Unix,
+            Family::Linux,
+            Family::BSD,
+            Family::Solaris,
+            Family::Darwin,
+        ]);
     }
 
-    public function testCasesReturnsUniqueInstances(): void
+    public function testCustomFamilyInheritsParent(): void
     {
-        $cases = Family::cases();
+        $custom = new Family('Android', Family::Linux);
 
-        Assert::same(\array_unique($cases, \SORT_REGULAR), $cases);
+        Assert::same($custom->name, 'Android');
+        Assert::true($custom->is(Family::Linux));
+        Assert::true($custom->is(Family::Unix));
+        Assert::false($custom->is(Family::Windows));
+        Assert::false(Family::Linux->is($custom));
     }
 
-    public function testCreateFromGlobalsReturnsFamilyInterface(): void
+    public function testFamilyIsConvertedToName(): void
     {
-        $family = Family::createFromGlobals();
-
-        Assert::instanceOf($family, FamilyInterface::class);
-    }
-
-    public function testCreateFromGlobalsReturnsSameInstanceOnSubsequentCalls(): void
-    {
-        $family1 = Family::createFromGlobals();
-        $family2 = Family::createFromGlobals();
-
-        Assert::same($family2, $family1);
-    }
-
-    public function testCreateFromGlobalsReturnsValidFamily(): void
-    {
-        $family = Family::createFromGlobals();
-
-        Assert::false(empty($family->name));
-        Assert::instanceOf($family, FamilyInterface::class);
+        Assert::same((string) Family::Linux, 'Linux');
+        Assert::same(Family::Linux->toString(), 'Linux');
+        Assert::same((string) new Family('Haiku'), 'Haiku');
     }
 
     public function testFamilyHierarchy(): void
     {
-        // Linux is a descendant of Unix
         Assert::true(Family::Linux->is(Family::Unix));
 
-        // BSD is a descendant of Unix
         Assert::true(Family::BSD->is(Family::Unix));
 
-        // Solaris is a descendant of BSD and Unix
-        Assert::true(Family::Solaris->is(Family::BSD));
+        // Solaris is a System V descendant of Unix, not BSD
+        Assert::false(Family::Solaris->is(Family::BSD));
         Assert::true(Family::Solaris->is(Family::Unix));
 
-        // Darwin is a descendant of BSD and Unix
         Assert::true(Family::Darwin->is(Family::BSD));
         Assert::true(Family::Darwin->is(Family::Unix));
 
-        // Windows is not a descendant of Unix
         Assert::false(Family::Windows->is(Family::Unix));
 
-        // Unix is not a descendant of Linux
         Assert::false(Family::Unix->is(Family::Linux));
     }
 
@@ -157,7 +113,84 @@ final class FamilyTest
         Assert::null(Family::Unix->parent);
         Assert::same(Family::Linux->parent, Family::Unix);
         Assert::same(Family::BSD->parent, Family::Unix);
-        Assert::same(Family::Solaris->parent, Family::BSD);
+        Assert::same(Family::Solaris->parent, Family::Unix);
         Assert::same(Family::Darwin->parent, Family::BSD);
+    }
+
+    public function testFamilyWithPredefinedNameIsCreated(): void
+    {
+        $custom = new Family('linux');
+
+        Assert::same($custom->name, 'linux');
+        Assert::null($custom->parent);
+        Assert::notSame($custom, Family::Linux);
+        Assert::true($custom->equals(Family::Linux));
+    }
+
+    public function testEmptyNameIsRejected(): never
+    {
+        Expect::exception(InvalidFamilyException::class);
+
+        Family::of('');
+    }
+
+    public function testCustomFamilyNameIsCaseInsensitive(): void
+    {
+        Assert::true(new Family('Haiku')->equals(new Family('haiku')));
+        Assert::false(new Family('Haiku')->equals(new Family('Plan9')));
+    }
+
+    public function testIsBuiltin(): void
+    {
+        Assert::true(Family::isBuiltin('Linux'));
+        Assert::true(Family::isBuiltin('linux'));
+        Assert::false(Family::isBuiltin('Haiku'));
+    }
+
+    public function testUnusedCustomFamilyIsNotKept(): void
+    {
+        $reference = \WeakReference::create(Family::of('Unused'));
+
+        // Freed right after the last reference is removed,
+        // without waiting for the cycle collector
+        Assert::null($reference->get());
+    }
+
+    public function testCustomFamilyIsCreatedOnce(): void
+    {
+        $custom = Family::of('Haiku');
+
+        Assert::same($custom->name, 'Haiku');
+        Assert::same(Family::of('haiku'), $custom);
+        Assert::same(Family::of($custom), $custom);
+        Assert::same(Family::of('linux'), Family::Linux);
+        Assert::same(Family::of(Family::Darwin), Family::Darwin);
+        Assert::notSame(new Family('Haiku'), $custom);
+    }
+
+    public function testCustomFamilyIsCreatedByFunction(): void
+    {
+        $custom = Family::of('Android', static fn(Family $base): Family => new Family(
+            name: $base->name,
+            parent: Family::Linux,
+        ));
+
+        Assert::same($custom->name, 'Android');
+        Assert::same($custom->parent, Family::Linux);
+        Assert::same(Family::of('android'), $custom);
+    }
+
+    public function testKnownFamilyIsNotCreatedByFunction(): void
+    {
+        $otherwise = static function (): never {
+            Assert::fail('The function must not be called');
+        };
+
+        $given = new Family('Plan9');
+        $created = Family::of('Haiku');
+
+        Assert::same(Family::of($given, $otherwise), $given);
+        Assert::same(Family::of('linux', $otherwise), Family::Linux);
+        Assert::same(Family::of('Haiku', $otherwise), $created);
     }
 }

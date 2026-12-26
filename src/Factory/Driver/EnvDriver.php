@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Boson\Component\OsInfo\Factory\Driver;
 
 use Boson\Component\OsInfo\FamilyInterface;
-use Boson\Component\OsInfo\Standard;
-use Boson\Component\OsInfo\StandardInterface;
 
 final readonly class EnvDriver implements
     NameDriverInterface,
     VersionDriverInterface,
     CodenameDriverInterface,
-    EditionDriverInterface,
-    StandardsDriverInterface
+    EditionDriverInterface
 {
     /**
      * @var non-empty-string
@@ -35,11 +32,6 @@ final readonly class EnvDriver implements
      */
     public const string DEFAULT_OVERRIDE_ENV_EDITION = 'BOSON_OS_EDITION';
 
-    /**
-     * @var non-empty-string
-     */
-    public const string DEFAULT_OVERRIDE_ENV_STANDARDS = 'BOSON_OS_STANDARDS';
-
     public function __construct(
         /**
          * @var list<non-empty-string>
@@ -57,16 +49,8 @@ final readonly class EnvDriver implements
          * @var list<non-empty-string>
          */
         private array $editionEnvVariableNames = [],
-        /**
-         * @var list<non-empty-string>
-         */
-        private array $standardsEnvVariableNames = [],
     ) {}
 
-    /**
-     * Creates an instance configured to use the default override
-     * environment variable.
-     */
     public static function createForOverrideEnvVariables(): self
     {
         return new self(
@@ -74,7 +58,6 @@ final readonly class EnvDriver implements
             versionEnvVariableNames: [self::DEFAULT_OVERRIDE_ENV_VERSION],
             codenameEnvVariableNames: [self::DEFAULT_OVERRIDE_ENV_CODENAME],
             editionEnvVariableNames: [self::DEFAULT_OVERRIDE_ENV_EDITION],
-            standardsEnvVariableNames: [self::DEFAULT_OVERRIDE_ENV_STANDARDS],
         );
     }
 
@@ -99,38 +82,15 @@ final readonly class EnvDriver implements
     }
 
     /**
-     * @return iterable<array-key, StandardInterface>|null
-     */
-    public function tryGetStandards(FamilyInterface $family): ?iterable
-    {
-        $standardStrings = $this->tryGetStandardsFromEnvironmentAsStringArray();
-
-        if ($standardStrings === null) {
-            return null;
-        }
-
-        $standardInstances = [];
-
-        foreach ($standardStrings as $standardStringValue) {
-            $standardInstance = Standard::tryFrom($standardStringValue);
-
-            if ($standardInstance instanceof StandardInterface) {
-                $standardInstances[] = $standardInstance;
-            }
-        }
-
-        return $standardInstances === [] ? null : $standardInstances;
-    }
-
-    /**
-     * @param iterable<mixed, non-empty-string> $envVariables
+     * @param list<non-empty-string> $envVariables
      *
      * @return non-empty-string|null
      */
-    private function tryGetEnvironmentAsString(iterable $envVariables): ?string
+    private function tryGetEnvironmentAsString(array $envVariables): ?string
     {
         foreach ($envVariables as $name) {
-            $server = $_SERVER[$name] ?? null;
+            // The "putenv()" at runtime does not change the "$_SERVER"
+            $server = $_SERVER[$name] ?? \getenv($name);
 
             if (\is_string($server) && $server !== '') {
                 return $server;
@@ -138,53 +98,5 @@ final readonly class EnvDriver implements
         }
 
         return null;
-    }
-
-    /**
-     * @return non-empty-string|null
-     */
-    public function tryGetStandardsFromEnvironmentAsString(): ?string
-    {
-        foreach ($this->standardsEnvVariableNames as $name) {
-            $server = $_SERVER[$name] ?? null;
-
-            if (\is_string($server) && $server !== '') {
-                return $server;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @return non-empty-list<non-empty-string>|null
-     */
-    private function tryGetStandardsFromEnvironmentAsStringArray(): ?array
-    {
-        $standardsStringValue = $this->tryGetStandardsFromEnvironmentAsString();
-
-        if ($standardsStringValue === null) {
-            return null;
-        }
-
-        $standardStringValues = [];
-
-        // The ";" is a Windows separator
-        foreach (\explode(';', $standardsStringValue) as $segment) {
-            // The ":" is a *nix (macOS/Linux) separator
-            foreach (\explode(':', $segment) as $standardStringValue) {
-                $standardStringValue = \trim($standardStringValue);
-
-                if ($standardStringValue !== '') {
-                    $standardStringValues[] = $standardStringValue;
-                }
-            }
-        }
-
-        if ($standardStringValues === []) {
-            return null;
-        }
-
-        return $standardStringValues;
     }
 }

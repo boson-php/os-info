@@ -6,104 +6,59 @@ namespace Boson\Component\OsInfo\Tests\Factory\Driver;
 
 use Boson\Component\OsInfo\Factory\Driver\GenericDriver;
 use Boson\Component\OsInfo\Family;
-use Boson\Component\OsInfo\Standard;
-use Boson\Component\OsInfo\Tests\Stub\RecordingFamily;
 use Testo\Assert;
-use Testo\Lifecycle\BeforeTest;
+use Testo\Data\DataSet;
 use Testo\Test;
 
 #[Test]
 final class GenericDriverTest
 {
-    private GenericDriver $driver;
-
-    #[BeforeTest]
-    protected function setUpGenericDriver(): void
+    public function testNameIsSystemName(): void
     {
-        $this->driver = new GenericDriver();
+        Assert::same(new GenericDriver()->tryGetName(new Family('Test')), \php_uname('s'));
     }
 
-    public function testTryGetNameReturnsNonEmptyString(): void
+    /**
+     * The kernel release is the system version (like "13.2-RELEASE"
+     * of FreeBSD), the numeric part of it is returned.
+     */
+    public function testVersionIsNumericPrefixOfKernelRelease(): void
     {
-        $family = new Family('test');
-        $name = $this->driver->tryGetName($family);
+        $version = new GenericDriver()->tryGetVersion(Family::BSD);
 
-        Assert::string($name);
-        Assert::false(empty($name));
+        Assert::notNull($version);
+        Assert::string(\php_uname('r'))->startsWith($version);
+
+        if (\preg_match('/^\d/', \php_uname('r')) === 1) {
+            Assert::string($version)->matchesRegex('/^\d+(?:\.\d+){0,3}$/');
+        }
     }
 
-    public function testTryGetNameReturnsSystemName(): void
+    #[DataSet(['13.2-RELEASE', '13.2'], 'freebsd')]
+    #[DataSet(['5.11', '5.11'], 'solaris')]
+    #[DataSet(['1.2.3.4.5', '1.2.3.4'], 'four parts')]
+    #[DataSet(['current', 'current'], 'non-numeric')]
+    #[DataSet(['r13.2', 'r13.2'], 'numeric not at the start')]
+    #[DataSet(['', null], 'empty')]
+    public function testVersionIsNumericPrefixOfRelease(string $release, ?string $expected): void
     {
-        $family = new Family('test');
-        $name = $this->driver->tryGetName($family);
-
-        // Should return the same as php_uname('s')
-        Assert::same($name, \php_uname('s'));
+        Assert::same(new GenericDriver($release)->tryGetVersion(Family::BSD), $expected);
     }
 
-    public function testTryGetVersionReturnsNonEmptyString(): void
+    public function testVersionOfUnknownFamilyIsKernelRelease(): void
     {
-        $family = new Family('test');
-        $version = $this->driver->tryGetVersion($family);
-
-        Assert::string($version);
-        Assert::false(empty($version));
+        Assert::notNull(new GenericDriver()->tryGetVersion(new Family('Test')));
     }
 
-    public function testTryGetVersionReturnsSystemRelease(): void
+    /**
+     * The kernels of Linux and Darwin are versioned
+     * separately of the systems.
+     */
+    public function testKernelVersionIsNotSystemVersion(): void
     {
-        $family = new Family('test');
-        $version = $this->driver->tryGetVersion($family);
+        $driver = new GenericDriver();
 
-        // Should return the same as php_uname('r')
-        Assert::same($version, \php_uname('r'));
-    }
-
-    public function testTryGetStandardsWithUnixFamily(): void
-    {
-        $family = new RecordingFamily(answer: true);
-
-        $standards = $this->driver->tryGetStandards($family);
-
-        Assert::array($standards);
-        Assert::count($standards, 1);
-        Assert::contains($standards, Standard::Posix);
-        Assert::true($family->hasCheckedOnly(Family::Unix));
-    }
-
-    public function testTryGetStandardsWithNonUnixFamily(): void
-    {
-        $family = new RecordingFamily(answer: false);
-
-        $standards = $this->driver->tryGetStandards($family);
-
-        Assert::array($standards);
-        Assert::count($standards, 0);
-        Assert::true($family->hasCheckedOnly(Family::Unix));
-    }
-
-    public function testTryGetStandardsWithLinuxFamily(): void
-    {
-        // Linux is a Unix family
-        $family = new RecordingFamily(answer: true);
-
-        $standards = $this->driver->tryGetStandards($family);
-
-        Assert::array($standards);
-        Assert::count($standards, 1);
-        Assert::contains($standards, Standard::Posix);
-        Assert::true($family->hasCheckedOnly(Family::Unix));
-    }
-
-    public function testTryGetStandardsWithWindowsFamily(): void
-    {
-        // Windows is not a Unix family
-        $family = new RecordingFamily(answer: false);
-
-        $standards = $this->driver->tryGetStandards($family);
-
-        Assert::array($standards);
-        Assert::count($standards, 0);
-        Assert::true($family->hasCheckedOnly(Family::Unix));
+        Assert::null($driver->tryGetVersion(Family::Linux));
+        Assert::null($driver->tryGetVersion(Family::Darwin));
     }
 }
